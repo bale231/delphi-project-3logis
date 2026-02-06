@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scontrino {{NUMERO_SCONTRINO}}</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <!-- 1. HEADER -->
+        <header class="header">
+            <h1>🧺 Express Clean</h1>
+            <p>Lavanderia Professionale</p>
+        </header>
+
+        <!-- 2. INFO SCONTRINO -->
+        <div class="info-box" 
+             data-type="SCONTRINO" 
+             data-info="{{NUMERO_SCONTRINO}}|{{DATA}} {{ORA}}">
+            <strong>Scontrino:</strong> {{NUMERO_SCONTRINO}}<br>
+            <strong>Data:</strong> {{DATA}} ore {{ORA}}
+        </div>
+
+        <!-- 3. INFO CLIENTE -->
+        <div class="info-box" 
+             data-type="CLIENTE" 
+             data-info="{{COD_CLIENTE}}|{{NOME_CLIENTE}}|{{TEL_CLIENTE}}">
+            <strong>Cliente:</strong> {{NOME_CLIENTE}}<br>
+            <strong>Codice:</strong> {{COD_CLIENTE}}<br>
+            <strong>Tel:</strong> {{TEL_CLIENTE}}
+        </div>
+
+        <!-- 4. CAPI (generato dinamicamente) -->
+        <h3>🧥 Capi Trattati</h3>
+        <div class="capi-container">
+            {{CAPI_HTML}}
+        </div>
+
+        <!-- 5. PAGAMENTI (generato dinamicamente) -->
+        <h3>💳 Pagamenti</h3>
+        <div class="pagamenti-container">
+            {{PAGAMENTI_HTML}}
+        </div>
+
+        <!-- 6. TOTALE -->
+        <div class="totale" 
+             data-type="TOTALE" 
+             data-info="€{{TOTALE_FORMATTATO}}|IVA {{IVA}}%">
+            <div class="totale-importo">TOTALE: €{{TOTALE_FORMATTATO}}</div>
+            <div class="totale-iva">(IVA {{IVA}}% inclusa)</div>
+        </div>
+
+        <!-- 7. NOTE (opzionale) -->
+        {{NOTE_HTML}}
+    </div>
+
+    <!-- MODAL CONTAINER -->
+    <div id="modalOverlay" class="modal-overlay">
+        <div class="modal-container">
+            <div class="modal-header">
+                <span class="modal-icon" id="modalIcon">ℹ️</span>
+                <h2 class="modal-title" id="modalTitle">Dettagli</h2>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="modalBody">
+                <!-- Contenuto dinamico -->
+            </div>
+            <div class="modal-footer">
+                <button class="modal-btn modal-btn-primary" onclick="closeModal()">
+                    Chiudi
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="receipt.js"></script>
+    <script>
+        // Dati iniettati da Lazarus
+        const scontrinoData = {
+            numero: '{{NUMERO_SCONTRINO}}',
+            data: '{{DATA}}',
+            ora: '{{ORA}}',
+            totale: parseFloat('{{TOTALE}}'),
+            iva: parseInt('{{IVA}}')
+        };
+    </script>
+</body>
+</html>

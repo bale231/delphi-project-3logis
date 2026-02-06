@@ -1,0 +1,37 @@
+{
+  "numeroScontrino": "2026-001234",
+  "data": "2026-02-03",
+  "ora": "14:30",
+  "cliente": {
+    "codice": "C12345",
+    "nome": "Mario Rossi",
+    "telefono": "333-1234567"
+  },
+  "capi": [
+    {
+      "id": 1,
+      "tipo": "Camicia",
+      "colore": "Bianca",
+      "marca": "Hugo Boss",
+      "lavorazioni": [
+        {
+          "tipo": "Lavaggio",
+          "prezzo": 3.50
+        },
+        {
+          "tipo": "Stiratura",
+          "prezzo": 2.00
+        }
+      ]
+    }
+  ],
+  "pagamenti": [
+    {
+      "tipo": "Contanti",
+      "importo": 26.50
+    }
+  ],
+  "totale": 26.50,
+  "iva": 22,
+  "note": "Ritiro previsto per il 10/02/2026"
+}
