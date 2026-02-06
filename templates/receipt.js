@@ -1,5 +1,4 @@
 /**
- * Receipt Viewer - Versione Funzionale
  * Ogni tipo di elemento ha la sua funzione specifica
  * 
  * @version 3.0 - Functional Edition
@@ -217,7 +216,7 @@ function buildTotaleModal(data) {
 }
 
 // ============================================
-// MAPPA TIPO → FUNZIONE (Polimorfismo!)
+// MAPPA TIPO → FUNZIONE (Polimorfismo)
 // ============================================
 
 const MODAL_BUILDERS = {
