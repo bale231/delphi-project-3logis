@@ -1,31 +1,28 @@
-unit uMain;
+﻿unit uMain;
 
 interface
 
 uses
-  Winapi.Windows, Winapi.Messages, System.SysUtils, System.Variants, 
+  Winapi.Windows, Winapi.Messages, System.SysUtils, System.Variants,
   System.Classes, Vcl.Graphics, Vcl.Controls, Vcl.Forms, Vcl.Dialogs,
-  Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.Edge,
+  Vcl.StdCtrls, Vcl.ExtCtrls,
+  Winapi.ShellAPI,
   uScontrinoData, uHTMLGenerator;
 
 type
   TFormMain = class(TForm)
     PanelTop: TPanel;
     BtnCaricaScontrino: TButton;
-    EdgeBrowser1: TEdgeBrowser;
+    PanelInfo: TPanel;
+    LabelInfo: TLabel;
     OpenDialog1: TOpenDialog;
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure BtnCaricaScontrinoClick(Sender: TObject);
-    procedure EdgeBrowser1CreateWebViewCompleted(Sender: TCustomEdgeBrowser;
-      AResult: HRESULT);
-    procedure EdgeBrowser1WebMessageReceived(Sender: TCustomEdgeBrowser;
-      Args: TWebMessageReceivedEventArgs);
   private
-    FBrowserReady: Boolean;
     FScontrinoCorrente: TScontrino;
+    FUltimoFile: string;
     procedure CaricaScontrino(const FileName: string);
-    procedure MostraDettaglio(const Messaggio: string);
   public
   end;
 
@@ -36,25 +33,22 @@ implementation
 
 {$R *.dfm}
 
-uses
-  System.StrUtils;
-
 procedure TFormMain.FormCreate(Sender: TObject);
 begin
-  FBrowserReady := False;
   FScontrinoCorrente := nil;
-  BtnCaricaScontrino.Enabled := False;
-  
+  FUltimoFile := '';
+
   Caption := 'Visualizzatore Scontrini - Express Clean';
-  Width := 1000;
-  Height := 700;
+  Width := 800;
+  Height := 600;
   Position := poScreenCenter;
-  
+
+  // Panel superiore con bottone
   PanelTop.Height := 60;
   PanelTop.Align := alTop;
   PanelTop.BevelOuter := bvNone;
   PanelTop.Color := clWhite;
-  
+
   BtnCaricaScontrino.Caption := '📂 Carica Scontrino';
   BtnCaricaScontrino.Height := 40;
   BtnCaricaScontrino.Width := 200;
@@ -62,9 +56,24 @@ begin
   BtnCaricaScontrino.Top := 10;
   BtnCaricaScontrino.Font.Size := 11;
   BtnCaricaScontrino.Font.Style := [fsBold];
-  
-  EdgeBrowser1.Align := alClient;
-  
+
+  // Panel centrale con info
+  PanelInfo.Align := alClient;
+  PanelInfo.BevelOuter := bvNone;
+  PanelInfo.Color := clWhite;
+  PanelInfo.ParentBackground := False;
+
+  LabelInfo.Parent := PanelInfo;
+  LabelInfo.Align := alClient;
+  LabelInfo.Alignment := taCenter;
+  LabelInfo.Layout := tlCenter;
+  LabelInfo.Font.Size := 14;
+  LabelInfo.Font.Color := clGray;
+  LabelInfo.WordWrap := True;
+  LabelInfo.Caption := '📋 Clicca "Carica Scontrino" per aprire un file JSON' +
+                       sLineBreak + sLineBreak +
+                       'Lo scontrino verrà visualizzato nel browser';
+
   OpenDialog1.Filter := 'File JSON (*.json)|*.json|Tutti i file (*.*)|*.*';
   OpenDialog1.Title := 'Seleziona file scontrino JSON';
   OpenDialog1.Options := [ofFileMustExist, ofEnableSizing];
@@ -76,22 +85,8 @@ begin
     FScontrinoCorrente.Free;
 end;
 
-procedure TFormMain.EdgeBrowser1CreateWebViewCompleted(
-  Sender: TCustomEdgeBrowser; AResult: HRESULT);
-begin
-  FBrowserReady := True;
-  BtnCaricaScontrino.Enabled := True;
-  Caption := Caption + ' [PRONTO]';
-end;
-
 procedure TFormMain.BtnCaricaScontrinoClick(Sender: TObject);
 begin
-  if not FBrowserReady then
-  begin
-    ShowMessage('Attendere inizializzazione browser...');
-    Exit;
-  end;
-  
   if OpenDialog1.Execute then
     CaricaScontrino(OpenDialog1.FileName);
 end;
@@ -99,149 +94,84 @@ end;
 procedure TFormMain.CaricaScontrino(const FileName: string);
 var
   HTML: string;
+  HTMLFile: string;
+  FileList: TStringList;
 begin
   try
     Screen.Cursor := crHourGlass;
-    
+    Application.ProcessMessages;
+
     if Assigned(FScontrinoCorrente) then
       FreeAndNil(FScontrinoCorrente);
-    
-    // DATA LAYER
+
+    // DATA LAYER - Carica e parsea JSON
     FScontrinoCorrente := TScontrinoParser.CaricaDaFile(FileName);
-    
-    // BUSINESS LOGIC
+
+    // BUSINESS LOGIC - Genera HTML da template
     HTML := THTMLGenerator.GeneraHTML(FScontrinoCorrente);
-    
-    // UI LAYER
-    EdgeBrowser1.NavigateToString(HTML);
-    
+
+    // SALVA HTML con nome dello scontrino
+    HTMLFile := ExtractFilePath(ParamStr(0)) + 'scontrino_' +
+                FScontrinoCorrente.NumeroScontrino + '.html';
+    FileList := TStringList.Create;
+    try
+      FileList.Text := HTML;
+      FileList.SaveToFile(HTMLFile);
+    finally
+      FileList.Free;
+    end;
+
+    FUltimoFile := HTMLFile;
+
+    // Aggiorna UI
     Caption := 'Visualizzatore Scontrini - ' + FScontrinoCorrente.NumeroScontrino;
-    
+
+    LabelInfo.Caption := '✅ SCONTRINO CARICATO' + sLineBreak + sLineBreak +
+                         'Numero: ' + FScontrinoCorrente.NumeroScontrino + sLineBreak +
+                         'Cliente: ' + FScontrinoCorrente.Cliente.Nome + sLineBreak +
+                         'Totale: €' + FormatFloat('0.00', FScontrinoCorrente.Totale) +
+                         sLineBreak + sLineBreak +
+                         '🌐 Apertura browser...';
+    LabelInfo.Font.Color := clGreen;
+    Application.ProcessMessages;
+
+    // APRI NEL BROWSER PREDEFINITO
+    ShellExecute(Handle, 'open', PChar(HTMLFile), nil, nil, SW_SHOWNORMAL);
+
+    // Messaggio finale
+    ShowMessage('✅ Scontrino generato con successo!' + sLineBreak + sLineBreak +
+                '📋 Dettagli:' + sLineBreak +
+                '• Numero: ' + FScontrinoCorrente.NumeroScontrino + sLineBreak +
+                '• Cliente: ' + FScontrinoCorrente.Cliente.Nome + sLineBreak +
+                '• Totale: €' + FormatFloat('0.00', FScontrinoCorrente.Totale) +
+                sLineBreak + sLineBreak +
+                '🌐 HTML aperto nel browser!' + sLineBreak +
+                'File: ' + HTMLFile + sLineBreak + sLineBreak +
+                '💡 Nel browser puoi cliccare sugli elementi' + sLineBreak +
+                'per vedere i dettagli nelle modal interattive.');
+
+    LabelInfo.Caption := '✅ SCONTRINO VISUALIZZATO NEL BROWSER' + sLineBreak + sLineBreak +
+                         'Numero: ' + FScontrinoCorrente.NumeroScontrino + sLineBreak +
+                         'Cliente: ' + FScontrinoCorrente.Cliente.Nome + sLineBreak +
+                         'Totale: €' + FormatFloat('0.00', FScontrinoCorrente.Totale) +
+                         sLineBreak + sLineBreak +
+                         'File: ' + HTMLFile + sLineBreak + sLineBreak +
+                         '📂 Carica un nuovo scontrino per continuare';
+
   except
     on E: Exception do
     begin
-      ShowMessage('Errore nel caricamento:' + sLineBreak + E.Message);
+      ShowMessage('❌ Errore nel caricamento dello scontrino:' + sLineBreak +
+                  sLineBreak + E.Message + sLineBreak + sLineBreak +
+                  'Verificare che il file JSON sia corretto.');
       Caption := 'Visualizzatore Scontrini - ERRORE';
+
+      LabelInfo.Caption := '❌ ERRORE' + sLineBreak + sLineBreak + E.Message;
+      LabelInfo.Font.Color := clRed;
     end;
   end;
-  
+
   Screen.Cursor := crDefault;
 end;
 
-procedure TFormMain.EdgeBrowser1WebMessageReceived(Sender: TCustomEdgeBrowser;
-  Args: TWebMessageReceivedEventArgs);
-begin
-  MostraDettaglio(Args.WebMessageAsString);
-end;
-
-procedure TFormMain.MostraDettaglio(const Messaggio: string);
-var
-  Parts: TArray<string>;
-  Testo: string;
-begin
-  Parts := Messaggio.Split(['|']);
-  
-  if Length(Parts) = 0 then Exit;
-  
-  case IndexStr(Parts[0], ['SCONTRINO', 'CLIENTE', 'CAPO', 'LAVORAZIONE', 'PAGAMENTO', 'TOTALE']) of
-    0: Testo := '📋 SCONTRINO' + sLineBreak +
-               '━━━━━━━━━━━━━━━━━━━' + sLineBreak +
-               'Numero: ' + Parts[1] + sLineBreak +
-               'Data/Ora: ' + Parts[2];
-               
-    1: Testo := '👤 CLIENTE' + sLineBreak +
-               '━━━━━━━━━━━━━━━━━━━' + sLineBreak +
-               'Codice: ' + Parts[1] + sLineBreak +
-               'Nome: ' + Parts[2] + sLineBreak +
-               'Tel: ' + Parts[3];
-               
-    2: Testo := '🧥 CAPO' + sLineBreak +
-               '━━━━━━━━━━━━━━━━━━━' + sLineBreak +
-               'Tipo: ' + Parts[1] + sLineBreak +
-               'Colore: ' + Parts[2] + sLineBreak +
-               'Marca: ' + Parts[3];
-               
-    3: Testo := '⚙️ LAVORAZIONE' + sLineBreak +
-               '━━━━━━━━━━━━━━━━━━━' + sLineBreak +
-               'Tipo: ' + Parts[1] + sLineBreak +
-               'Prezzo: ' + Parts[2] + sLineBreak +
-               'Capo: ' + Parts[3];
-               
-    4: Testo := '💳 PAGAMENTO' + sLineBreak +
-               '━━━━━━━━━━━━━━━━━━━' + sLineBreak +
-               'Metodo: ' + Parts[1] + sLineBreak +
-               'Importo: ' + Parts[2];
-               
-    5: Testo := '💰 TOTALE' + sLineBreak +
-               '━━━━━━━━━━━━━━━━━━━' + sLineBreak +
-               Parts[1] + sLineBreak +
-               Parts[2];
-  else
-    Testo := 'Elemento sconosciuto';
-  end;
-  
-  ShowMessage(Testo);
-end;
-
 end.
-```
-
----
-
-## 📄 File 5: `uMain.dfm` (Form Layout Delphi)
-```
-object FormMain: TFormMain
-  Left = 0
-  Top = 0
-  Caption = 'Visualizzatore Scontrini'
-  ClientHeight = 700
-  ClientWidth = 1000
-  Color = clBtnFace
-  Font.Charset = DEFAULT_CHARSET
-  Font.Color = clWindowText
-  Font.Height = -11
-  Font.Name = 'Tahoma'
-  Font.Style = []
-  Position = poScreenCenter
-  OnCreate = FormCreate
-  OnDestroy = FormDestroy
-  PixelsPerInch = 96
-  TextHeight = 13
-  object PanelTop: TPanel
-    Left = 0
-    Top = 0
-    Width = 1000
-    Height = 60
-    Align = alTop
-    BevelOuter = bvNone
-    Color = clWhite
-    ParentBackground = False
-    TabOrder = 0
-    object BtnCaricaScontrino: TButton
-      Left = 20
-      Top = 10
-      Width = 200
-      Height = 40
-      Caption = #55357#56450' Carica Scontrino'
-      TabOrder = 0
-      OnClick = BtnCaricaScontrinoClick
-    end
-  end
-  object EdgeBrowser1: TEdgeBrowser
-    Left = 0
-    Top = 60
-    Width = 1000
-    Height = 640
-    Align = alClient
-    TabOrder = 1
-    OnCreateWebViewCompleted = EdgeBrowser1CreateWebViewCompleted
-    OnWebMessageReceived = EdgeBrowser1WebMessageReceived
-  end
-  object OpenDialog1: TOpenDialog
-    Filter = 'File JSON (*.json)|*.json|Tutti i file (*.*)|*.*'
-    Options = [ofHideReadOnly, ofFileMustExist, ofEnableSizing]
-    Title = 'Seleziona file scontrino JSON'
-    Left = 104
-    Top = 128
-  end
-end
